@@ -1,0 +1,6 @@
+outs:
+- md5: c60b30ce1142c3f2e8a4d2bf5660a29b.dir
+  size: 271496441
+  nfiles: 2
+  hash: md5
+  path: fashion

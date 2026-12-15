@@ -1,0 +1,69 @@
+[project]
+name = "visual-search"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "JNFernandes", email = "joaofernandes2080@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "mlops-platform",
+    "pillow>=13.0.0",
+    "pyarrow>=26.0.1",
+    "torch>=2.15.0",
+    "transformers>=5.27.1",
+]
+
+[project.scripts]
+visual-search = "visual_search:main"
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+mlops-platform = { path = "../../platform/mlops-platform", editable = true }
+torch = [
+    { index = "pytorch-cuda", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
+
+[dependency-groups]
+dev = [
+    "dvc>=3.67.1",
+    "httpx>=0.29.0",
+    "jupyter>=1.1.1",
+    "matplotlib>=3.11.2",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+# inside the existing [tool.uv.sources], under mlops-platform:
+# torch = [
+#     { index = "pytorch-cuda", marker = "sys_platform == 'win32'" },
+#     { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+# ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning", "ignore::SyntaxWarning"]
