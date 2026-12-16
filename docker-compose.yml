@@ -1,0 +1,16 @@
+services:
+  api:
+    build:
+      context: .
+      additional_contexts:
+        platform: ../../platform/mlops-platform   # the platform repo, next to this one
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./models/index:/srv/models/index:ro           # build_index: vectors + product details
+      - ./models/onnx:/srv/models/onnx:ro             # onnx_export: the encoder (same version)
+      - ./data/monitoring:/srv/monitoring             # query log, read by search-monitoring
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      start_period: 60s
