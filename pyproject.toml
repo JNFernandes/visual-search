@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "faiss-cpu>=1.16.1",
     "mlops-platform",
     "pillow>=13.0.0",
     "pyarrow>=26.0.1",
