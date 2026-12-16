@@ -1,7 +1,8 @@
 """Training pipeline: the platform's standard flow with this project's dataset and models.
 
 The gate compares models on ndcg_at_10: the mean of text→image and image→image nDCG@10
-on the test products' queries.
+on the test products' queries. A new champion must beat the current one (min_delta).
+After a promotion, rebuild the index: `uv run python -m visual_search.build_index`.
 
 Run:  uv run python -m visual_search.pipeline
 """
@@ -12,16 +13,17 @@ from mlops_platform.pipelines.training import run_training
 from prefect import flow
 
 from visual_search.dataset import FashionDataset
-from visual_search.models import ClipModel
+from visual_search.models import ClipModel, FineTunedClipModel
 
 MODEL_NAME = "visual_search"  # the name in the MLflow model registry
 
 
 def candidates() -> list:
     return [
-        # Off-the-shelf CLIP (Step 4): the baselines fine-tuning must beat
-        ClipModel("clip_b32", "openai/clip-vit-base-patch32"),  # faster, 32 px patches
-        ClipModel("clip_b16", "openai/clip-vit-base-patch16"),  # 4x the patches: sharper
+        # Step 4 baseline, re-scored in the same run for comparison (B/16 lost, so it's gone)
+        ClipModel("clip_b32", "openai/clip-vit-base-patch32"),
+        # Step 6: B/32 trained on the train split's photos and labels
+        FineTunedClipModel("clip_b32_ft", "openai/clip-vit-base-patch32", epochs=3),
     ]
 
 
