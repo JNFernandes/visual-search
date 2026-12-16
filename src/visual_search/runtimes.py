@@ -135,6 +135,7 @@ class _TensorRTModel:
             engine_path.write_bytes(self._build(onnx_path, logger, batch))
         self.engine = trt.Runtime(logger).deserialize_cuda_engine(engine_path.read_bytes())
         self.context = self.engine.create_execution_context()
+        self.stream = torch.cuda.Stream()  # its own CUDA stream (the default one adds waits)
         names = [self.engine.get_tensor_name(i) for i in range(self.engine.num_io_tensors)]
         mode = trt.TensorIOMode.INPUT
         self.inputs = [n for n in names if self.engine.get_tensor_mode(n) == mode]
@@ -167,23 +168,23 @@ class _TensorRTModel:
         return bytes(engine)
 
     def __call__(self, feeds: dict[str, np.ndarray]) -> np.ndarray:
-        stream = torch.cuda.current_stream()
-        keep = []  # GPU copies of the inputs must live until the run ends
-        for name in self.inputs:
-            dtype = self.dtypes[self.engine.get_tensor_dtype(name)]
-            tensor = torch.from_numpy(np.ascontiguousarray(feeds[name])).to("cuda", dtype)
-            self.context.set_input_shape(name, tuple(tensor.shape))
-            self.context.set_tensor_address(name, tensor.data_ptr())
-            keep.append(tensor)
-        out = torch.empty(
-            tuple(self.context.get_tensor_shape(self.output)),
-            dtype=self.dtypes[self.engine.get_tensor_dtype(self.output)],
-            device="cuda",
-        )
-        self.context.set_tensor_address(self.output, out.data_ptr())
-        if not self.context.execute_async_v3(stream.cuda_stream):
-            raise RuntimeError("TensorRT inference failed")
-        return out.float().cpu().numpy()  # .cpu() waits for the GPU to finish
+        with torch.cuda.stream(self.stream):  # copies + inference all on this stream
+            keep = []  # GPU copies of the inputs must live until the run ends
+            for name in self.inputs:
+                dtype = self.dtypes[self.engine.get_tensor_dtype(name)]
+                tensor = torch.from_numpy(np.ascontiguousarray(feeds[name])).to("cuda", dtype)
+                self.context.set_input_shape(name, tuple(tensor.shape))
+                self.context.set_tensor_address(name, tensor.data_ptr())
+                keep.append(tensor)
+            out = torch.empty(
+                tuple(self.context.get_tensor_shape(self.output)),
+                dtype=self.dtypes[self.engine.get_tensor_dtype(self.output)],
+                device="cuda",
+            )
+            self.context.set_tensor_address(self.output, out.data_ptr())
+            if not self.context.execute_async_v3(self.stream.cuda_stream):
+                raise RuntimeError("TensorRT inference failed")
+            return out.float().cpu().numpy()  # .cpu() waits for this stream to finish
 
 
 class TensorRTRuntime(Runtime):
@@ -203,3 +204,17 @@ class TensorRTRuntime(Runtime):
 
     def run_text(self, tokens):
         return self.text(tokens)
+
+
+def load_runtime(folder, choice: str = "auto") -> Runtime:
+    """'tensorrt', 'onnxruntime', or 'auto' = TensorRT if this machine can, else ONNX Runtime."""
+    if choice in ("tensorrt", "auto"):
+        try:
+            return TensorRTRuntime(folder)
+        except (ImportError, RuntimeError) as e:
+            if choice == "tensorrt":
+                raise
+            log.warning("TensorRT unavailable (%s): using ONNX Runtime", e)
+    if choice in ("onnxruntime", "auto"):
+        return OnnxRuntime(folder)
+    raise ValueError(f"Unknown runtime {choice!r}: use tensorrt, onnxruntime or auto")

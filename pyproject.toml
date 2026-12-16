@@ -15,6 +15,7 @@ dependencies = [
     "onnxruntime-gpu>=1.27 ; sys_platform == 'win32'",
     "pillow>=13.0.0",
     "pyarrow>=26.0.1",
+    "python-multipart>=0.0.34",
     "tensorrt>=11 ; sys_platform == 'win32'",
     "torch>=2.15.0",
     "transformers>=5.27.1",

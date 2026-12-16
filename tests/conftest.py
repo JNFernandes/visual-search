@@ -2,6 +2,7 @@
 
 - details: one parquet with the product details (+ a tiny image column we don't use)
 - images:  one parquet with the id stored as TEXT and the sharp image, like the real copy
+- served:  what build_index + onnx_export write for model v1 (tiny CLIP), for the API
 """
 
 import io
@@ -74,3 +75,31 @@ def write_raw(root, change_details=None, change_images=None) -> SearchConfig:
 @pytest.fixture
 def dataset(tmp_path) -> FashionDataset:
     return FashionDataset(write_raw(tmp_path))
+
+
+TINY = "hf-internal-testing/tiny-random-CLIPModel"
+
+
+@pytest.fixture(scope="session")
+def served(tmp_path_factory):
+    """Index + ONNX encoder of model version 1 on the tiny catalogue (built once per run)."""
+    from visual_search.build_index import SHOWN, load_catalogue
+    from visual_search.encoder import ClipEncoder
+    from visual_search.index import VectorIndex
+    from visual_search.onnx_export import export_onnx
+
+    root = tmp_path_factory.mktemp("serving")
+    dataset = FashionDataset(write_raw(root))
+    dataset.run()
+    encoder = ClipEncoder(TINY, device="cpu")
+    products = load_catalogue(dataset.config)
+    index = VectorIndex.build(
+        encoder.images(products.image.tolist()),
+        products.id.to_numpy(),
+        "flat",
+        {"model_version": "1"},
+    )
+    index.save(root / "index")
+    products[SHOWN].to_parquet(root / "index" / "products.parquet", index=False)
+    export_onnx(encoder, root / "onnx" / "v1", {"model_version": "1"})
+    return root, products, dataset.config

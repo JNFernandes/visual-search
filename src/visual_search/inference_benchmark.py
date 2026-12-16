@@ -20,20 +20,18 @@ import mlflow
 import numpy as np
 import pandas as pd
 import torch
-from mlops_platform.config import ROOT, settings
+from mlops_platform.config import settings
 from mlops_platform.core.tracking import _ensure_experiment
 
 from visual_search.build_index import load_champion
 from visual_search.config import SearchConfig
 from visual_search.metrics import evaluate_queries, summarize
 from visual_search.models.clip_model import load_split
-from visual_search.onnx_export import export_onnx
+from visual_search.onnx_export import ONNX_DIR, export_onnx
 from visual_search.pipeline import MODEL_NAME
 from visual_search.runtimes import OnnxRuntime, PyTorchRuntime, TensorRTRuntime
 
 log = logging.getLogger(__name__)
-
-ONNX_DIR = ROOT / "models" / "onnx"
 
 
 def median_ms(fn, runs: int = 50, warmup: int = 5) -> float:

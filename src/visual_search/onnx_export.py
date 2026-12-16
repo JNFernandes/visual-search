@@ -14,6 +14,8 @@ Files:
 
 Both towers return NORMALIZED vectors, exactly like ClipEncoder.
 Text is padded to CLIP's fixed 77 tokens, so only the batch size varies.
+
+Run:  uv run python -m visual_search.onnx_export   → models/onnx/v{champion version}/
 """
 
 import copy
@@ -25,12 +27,14 @@ from pathlib import Path
 import onnx
 import torch
 import torch.nn.functional as F
+from mlops_platform.config import ROOT
 from torch import nn
 
 log = logging.getLogger(__name__)
 
 TEXT_LENGTH = 77  # CLIP's maximum (and fixed) text length in tokens
 OPSET = 18
+ONNX_DIR = ROOT / "models" / "onnx"
 
 
 def _vectors(out) -> torch.Tensor:
@@ -107,3 +111,22 @@ def export_onnx(encoder, folder, info: dict | None = None) -> Path:
         )
     )
     return folder
+
+
+def export_champion(target_dir=ONNX_DIR, force: bool = False) -> Path:
+    """Export the @champion to target_dir/v{version} (skipped if it's already there)."""
+    from visual_search.build_index import load_champion
+    from visual_search.pipeline import MODEL_NAME
+
+    encoder, version = load_champion()
+    folder = Path(target_dir) / f"v{version}"
+    if force or not (folder / "onnx_info.json").exists():
+        export_onnx(encoder, folder, {"model_name": MODEL_NAME, "model_version": version})
+    else:
+        log.info("v%s already exported in %s", version, folder)
+    return folder
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
+    export_champion()
