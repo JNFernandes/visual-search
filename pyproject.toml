@@ -10,8 +10,12 @@ requires-python = ">=3.12"
 dependencies = [
     "faiss-cpu>=1.16.1",
     "mlops-platform",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.27 ; sys_platform == 'linux'",
+    "onnxruntime-gpu>=1.27 ; sys_platform == 'win32'",
     "pillow>=13.0.0",
     "pyarrow>=26.0.1",
+    "tensorrt>=11 ; sys_platform == 'win32'",
     "torch>=2.15.0",
     "transformers>=5.27.1",
 ]
